@@ -1,0 +1,30 @@
+# marina
+*.mdf
+*.ldf
+*.bak
+*.db
+*.db-*
+*.sqlite*
+*.csv
+*.log
+.env
+appsettings.*.json
+!appsettings.Example.json
+bin/
+obj/
+node_modules/
+# WorkLog: built app, database backups, screenshots, inbox, Visual Studio cache
+app/
+Backups/
+Screenshots/
+Inbox/
+.vs/
+TestResults/
+*.user
+*.suo
+*.zip
+*.exe
+*.lnk
+*.pdb
+WorkLog.config.json
+# end marina

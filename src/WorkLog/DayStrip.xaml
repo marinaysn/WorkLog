@@ -1,0 +1,21 @@
+<UserControl x:Class="WorkLog.DayStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Margin="0,0,0,10">
+    <!-- One day in 15-minute slots. Grey = taken (can't be picked), white = free: click or drag to pick. -->
+    <StackPanel>
+        <DockPanel Margin="0,0,0,3">
+            <TextBlock x:Name="Legend" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Bottom"
+                       Text="grey = taken · drag over white to pick"/>
+            <TextBlock x:Name="Info" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <Grid x:Name="Slots" Background="Transparent" Cursor="Hand"
+              MouseLeftButtonDown="Slots_MouseLeftButtonDown" MouseMove="Slots_MouseMove"
+              MouseLeftButtonUp="Slots_MouseLeftButtonUp" MouseLeave="Slots_MouseLeave">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="26"/>
+            </Grid.RowDefinitions>
+        </Grid>
+    </StackPanel>
+</UserControl>

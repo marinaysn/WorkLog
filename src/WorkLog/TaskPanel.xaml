@@ -1,0 +1,207 @@
+<UserControl x:Class="WorkLog.TaskPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WorkLog">
+    <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="16,16,4,16">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <!-- right margin keeps the scrollbar off the text boxes -->
+            <StackPanel Margin="0,0,14,0">
+                <TextBlock x:Name="Head" Style="{StaticResource H2}" Text="New task" TextWrapping="Wrap" Margin="0,0,0,2"/>
+                <TextBlock x:Name="Totals" Foreground="{StaticResource Muted}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <!-- Waiting more than 3 days -->
+                <Border x:Name="WaitingWarn" Visibility="Collapsed" Background="#FEF3F2" BorderBrush="#D92D20" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,-4,0,12">
+                    <TextBlock x:Name="WaitingWarnText" Foreground="#D92D20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                </Border>
+
+                <TextBlock Style="{StaticResource Label}" Text="Title *"/>
+                <TextBox x:Name="TTitle"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Status"/>
+                        <ComboBox x:Name="TStatus">
+                            <ComboBoxItem Content="Now"/>
+                            <ComboBoxItem Content="Next"/>
+                            <ComboBoxItem Content="Waiting"/>
+                            <ComboBoxItem Content="Done"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource Label}" Text="WO #"/>
+                        <TextBox x:Name="TWO"/>
+                    </StackPanel>
+                </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Customer"/>
+                        <ComboBox x:Name="TCustomer" IsEditable="True"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource Label}" Text="Category"/>
+                        <ComboBox x:Name="TCategory" IsEditable="True"/>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Style="{StaticResource Label}" Text="Details"/>
+                <TextBox x:Name="TDetails" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="160" VerticalScrollBarVisibility="Auto"/>
+                <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                <TextBlock Style="{StaticResource Label}" Text="Next step"/>
+                <TextBox x:Name="TNext" MaxLength="200" ToolTip="What happens next, e.g. waiting for customer to test. Shown in the queue."/>
+                <!-- 'End Custom Code -->
+
+                <WrapPanel Margin="0,2,0,0">
+                    <Button Content="Save" Style="{StaticResource Primary}" Click="Save_Click" Margin="0,0,8,8"/>
+                    <Button x:Name="StartBtn" Content="▶  Start" Click="Start_Click" Margin="0,0,8,8"/>
+                    <Button x:Name="ToNowBtn" Content="↑  Now" Click="ToNow_Click" Margin="0,0,8,8" ToolTip="Set to Now, ready to start"/>
+                    <Button x:Name="ToNextBtn" Content="↓  Next" Click="ToNext_Click" Margin="0,0,8,8" ToolTip="Back to the end of Next (stops its timer)"/>
+                    <Button x:Name="DoneBtn" Content="✓  Done" Click="Done_Click" Margin="0,0,8,8"/>
+                    <Button x:Name="DuplicateBtn" Content="⧉  Duplicate" Click="Duplicate_Click" Margin="0,0,8,8" ToolTip="New task in Waiting with the same title, WO, customer, category and details (no sessions or notes)"/>
+                    <Button x:Name="DeleteBtn" Content="Delete" Style="{StaticResource Danger}" Click="Delete_Click" Margin="0,0,8,8"/>
+                </WrapPanel>
+
+                <!-- ===== sessions ===== -->
+                <StackPanel x:Name="SessionsArea">
+                    <TextBlock Style="{StaticResource H2}" Text="Time sessions" Margin="0,16,0,6"/>
+                    <DataGrid x:Name="SessionGrid" MaxHeight="220" SelectionChanged="SessionGrid_SelectionChanged" RowHeight="28">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Day" Binding="{Binding DateText}" Width="96"/>
+                            <DataGridTextColumn Header="Start" Binding="{Binding StartText}" Width="55"/>
+                            <DataGridTextColumn Header="End" Binding="{Binding EndText}" Width="80"/>
+                            <DataGridTextColumn Header="Time" Binding="{Binding DurationText}" Width="74"/>
+                            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="NoSessions" Foreground="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap"
+                               Text="No time yet. To time it, set the status to Now, Save, then press ▶ Start. Or add a session below."/>
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="80"/><ColumnDefinition Width="8"/><ColumnDefinition Width="80"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Day"/>
+                            <DatePicker x:Name="SDate"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource Label}" Text="Start"/>
+                            <local:TimeBox x:Name="SStart"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Style="{StaticResource Label}" Text="End"/>
+                            <local:TimeBox x:Name="SEnd"/>
+                        </StackPanel>
+                    </Grid>
+                    <local:DayStrip x:Name="SStrip"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Session note (optional)"/>
+                    <TextBox x:Name="SNote"/>
+                    <WrapPanel>
+                        <Button x:Name="SAddBtn" Content="+ Add session" Click="SAdd_Click" Margin="0,0,8,8"/>
+                        <Button x:Name="SSaveBtn" Content="Save session" Click="SSave_Click" Margin="0,0,8,8"/>
+                        <Button x:Name="SDeleteBtn" Content="Delete session" Style="{StaticResource Danger}" Click="SDelete_Click" Margin="0,0,8,8"/>
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- ===== notes ===== -->
+                <StackPanel x:Name="NotesArea">
+                    <DockPanel Margin="0,16,0,6">
+                        <Button x:Name="NCopyAllBtn" DockPanel.Dock="Right" Content="Copy all" Click="NCopyAll_Click" ToolTip="Copy every note of this task"/>
+                        <TextBlock x:Name="NotesHead" Style="{StaticResource H2}" Text="Notes" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <!-- one card per note: date, first lines, Copy. Click a card to edit it below. -->
+                    <ListBox x:Name="NoteList" MaxHeight="340" BorderThickness="0" Background="Transparent" SelectionChanged="NoteList_SelectionChanged"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Margin" Value="0,0,0,6"/>
+                                <Setter Property="Padding" Value="10,6"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Copy" Click="NCopy_Click" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Copy this note"/>
+                                    <StackPanel>
+                                        <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                                        <Border HorizontalAlignment="Left" CornerRadius="4" Padding="6,0" Margin="0,0,0,2">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#E8EEF9"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Type}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="Investigation"><Setter Property="Background" Value="#FFF0C2"/></DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="Customer reply"><Setter Property="Background" Value="#D9F2E0"/></DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="RD"><Setter Property="Background" Value="#FDE0DD"/></DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="KB"><Setter Property="Background" Value="#E9E0F8"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Type}" FontSize="12" FontWeight="SemiBold"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding ImagesText}" Foreground="{StaticResource Muted}" FontSize="12"/>
+                                        <!-- 'End Custom Code -->
+                                        <TextBlock Foreground="{StaticResource Muted}" FontSize="12">
+                                            <Run Text="{Binding CreatedAt, StringFormat='ddd d MMM yyyy HH:mm', Mode=OneWay}"/>
+                                            <Run Text="{Binding Source, Mode=OneWay, StringFormat='  ·  {0}'}"/>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Title}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <!-- first ~3 lines only; the full text opens in the editor -->
+                                        <TextBlock Text="{Binding Body}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="62"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="NoNotes" Foreground="{StaticResource Muted}" Margin="0,4,0,0" Text="No notes yet."/>
+                    <TextBlock x:Name="NEditLabel" Style="{StaticResource Label}" Text="New note" Margin="0,10,0,0"/>
+                    <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                    <ComboBox x:Name="NType" SelectionChanged="NType_SelectionChanged" ToolTip="Type of note. On a new empty note it also fills in a ready layout."/>
+                    <!-- 'End Custom Code -->
+                    <TextBox x:Name="NBody" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="320" VerticalScrollBarVisibility="Auto"/>
+                    <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                    <ItemsControl x:Name="NImages" Margin="0,4,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,10,6">
+                                    <Button Click="NImageOpen_Click" Padding="2" Margin="0" ToolTip="Open full size">
+                                        <Image Source="{Binding Thumbnail}" Height="70" MaxWidth="160"/>
+                                    </Button>
+                                    <Button Content="✕" Click="NImageRemove_Click" VerticalAlignment="Top" Padding="4,0" MinHeight="22" Margin="2,0,0,0" ToolTip="Delete this screenshot"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- 'End Custom Code -->
+                    <WrapPanel>
+                        <Button Content="+ New note" Click="NNew_Click" Margin="0,0,8,8" ToolTip="Clear the box to write another note"/>
+                        <Button x:Name="NSaveBtn" Content="Save note" Click="NSave_Click" Margin="0,0,8,8"/>
+                        <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                        <Button Content="Paste screenshot" Click="NPaste_Click" Margin="0,0,8,8" ToolTip="Take one with Win+Shift+S, then paste (or Ctrl+V in the note box)"/>
+                        <!-- 'End Custom Code -->
+                        <Button x:Name="NDeleteBtn" Content="Delete note" Style="{StaticResource Danger}" Click="NDelete_Click" Margin="0,0,8,8"/>
+                    </WrapPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

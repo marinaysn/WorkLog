@@ -1,0 +1,357 @@
+<Window x:Class="WorkLog.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WorkLog"
+        Title="WorkLog" Height="860" Width="1320" MinWidth="1000" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="14"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Ink}">
+    <Window.Resources>
+        <local:WorkDayConverter x:Key="WorkDay"/>
+        <local:DayColorConverter x:Key="DayColor"/>
+        <local:TodayConverter x:Key="Today"/>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- ===== Timer band ===== -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Header}" Padding="24,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="220"/>
+                    <ColumnDefinition Width="1.6*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="RunDot" Width="12" Height="12" Fill="#5E6875" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RunTask" Text="No timer running" Foreground="White" FontSize="20" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock x:Name="RunMeta" Foreground="#AEB6C2" FontSize="13" Margin="22,4,0,0"
+                               Text="Set a task to Now, then press ▶ on it."/>
+                </StackPanel>
+                <!-- the day: today, or the day picked on the Time log tab -->
+                <local:DayTimeline x:Name="Timeline" Grid.Column="1" Margin="24,0,28,0" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="RunClock" Text="0:00:00" Foreground="White" FontSize="40" FontWeight="Light"
+                               Margin="0,0,20,0" VerticalAlignment="Center"/>
+                    <!-- no timer + the task open in the Queue panel is Now: start it from here -->
+                    <Button x:Name="PlayBtn" Content="▶  Start" Click="Play_Click" Background="#059669"
+                            Foreground="White" BorderBrush="#059669" Visibility="Collapsed"/>
+                    <Button x:Name="StopBtn" Content="■  Stop" Click="Stop_Click" Background="{StaticResource Run}"
+                            Foreground="White" BorderBrush="{StaticResource Run}" Visibility="Collapsed"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===== Status line ===== -->
+        <Border DockPanel.Dock="Bottom" Background="#E9ECF0" Padding="16,6">
+            <TextBlock x:Name="Status" Foreground="{StaticResource Muted}" FontSize="13" Text="Ready" TextTrimming="CharacterEllipsis"/>
+        </Border>
+
+        <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0" Padding="20,12,20,16" Margin="16,8,16,0">
+
+            <!-- ================= QUEUE (open work) ================= -->
+            <TabItem Header="Queue">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="300"/>
+                        <ColumnDefinition Width="4*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Margin="0,0,0,12">
+                        <WrapPanel>
+                            <Button Content="+  New task" Style="{StaticResource Primary}" Click="QNew_Click"/>
+                            <Button Content="▲ Up" Click="QUp_Click"/>
+                            <Button Content="▼ Down" Click="QDown_Click"/>
+                        </WrapPanel>
+                        <CheckBox x:Name="ShowDone" Content="Show done" Margin="2,12,0,0" Checked="ShowDone_Changed" Unchecked="ShowDone_Changed"/>
+                    </StackPanel>
+
+                    <!-- notes from Claude that could not be matched to a task -->
+                    <Border x:Name="Unassigned" Grid.Row="1" Background="#FFF6DB" BorderBrush="#F0D58A" BorderThickness="1" CornerRadius="8"
+                            Padding="12,8" Margin="0,0,0,12" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock x:Name="UnassignedHead" FontWeight="SemiBold" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                            <ItemsControl x:Name="UnassignedList" MaxHeight="200">
+                                <ItemsControl.Template>
+                                    <ControlTemplate><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate>
+                                </ItemsControl.Template>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,4">
+                                            <TextBlock TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis" Margin="0,0,0,4">
+                                                <Run Text="{Binding CreatedAt, StringFormat='d MMM HH:mm', Mode=OneWay}" Foreground="#5E6875"/>
+                                                <Run Text="{Binding WO, StringFormat='  WO {0}', Mode=OneWay}"/>
+                                                <Run Text="{Binding Title, StringFormat='  {0}', Mode=OneWay}" FontWeight="SemiBold"/>
+                                                <Run Text="{Binding Preview, StringFormat='  {0}', Mode=OneWay}"/>
+                                            </TextBlock>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ComboBox Margin="0" DisplayMemberPath="Title" Loaded="UnassignedCombo_Loaded" ToolTip="Pick the task this note belongs to"/>
+                                                <Button Grid.Column="1" Content="Attach" Margin="6,0,0,0" Padding="8,2" MinHeight="28" Click="UnassignedAttach_Click"/>
+                                                <Button Grid.Column="2" Content="Delete" Style="{StaticResource Danger}" Margin="6,0,0,0" Padding="8,2" MinHeight="28" Click="UnassignedDelete_Click"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                    <!-- replaced: <DataGrid x:Name="QueueGrid" ... SelectionChanged="QueueGrid_SelectionChanged"> (row height now grows for the next step line) -->
+                    <DataGrid x:Name="QueueGrid" Grid.Row="2" IsSynchronizedWithCurrentItem="False" SelectionChanged="QueueGrid_SelectionChanged" RowHeight="NaN" MinRowHeight="32">
+                    <!-- 'End Custom Code -->
+                        <DataGrid.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="4,12,0,4">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15"/>
+                                            <TextBlock Text="{Binding ItemCount, StringFormat='  ({0})'}" Foreground="{StaticResource Muted}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </DataGrid.GroupStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="62">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <!-- Now row: Next.  Next row: Now.  Other statuses: change in the panel. Start is in the panel. -->
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="↑ Now" Padding="3,0" MinHeight="24" FontSize="12" Margin="0" Click="QRowToNow_Click" ToolTip="Set to Now, ready to start" Visibility="{Binding ToNowVisibility}"/>
+                                            <Button Content="↓ Next" Padding="3,0" MinHeight="24" FontSize="12" Margin="0" Click="QRowToNext_Click" ToolTip="Back to the end of Next (stops its timer)" Visibility="{Binding ToNextVisibility}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                            <!-- replaced: <DataGridTextColumn Header="Task" Binding="{Binding Title}" Width="*"> -->
+                            <DataGridTextColumn Header="Task" Binding="{Binding QueueText}" Width="*">
+                                <!-- 'End Custom Code -->
+                                <DataGridTextColumn.ElementStyle>
+                                    <!-- Waiting more than 3 days: red -->
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="ToolTip" Value="{Binding WaitingText}"/>
+                                        <!-- 'Custom Code - MY - 2026-12-19 - WO-none -->
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <!-- 'End Custom Code -->
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding WaitingTooLong}" Value="True">
+                                                <Setter Property="Foreground" Value="#D92D20"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding WaitingTooLong}" Value="False">
+                                                <Setter Property="ToolTip" Value="{x:Null}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="WO" Binding="{Binding WO}" Width="70"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="QueueEmpty" Grid.Row="2" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsHitTestVisible="False" TextAlignment="Center"
+                               Text="No open tasks.&#10;Press + New task."/>
+
+                    <local:TaskPanel x:Name="QPanel" Grid.Column="1" Grid.RowSpan="3" Margin="16,0,0,0"/>
+                </Grid>
+            </TabItem>
+
+            <!-- ================= TIME LOG (finished work) ================= -->
+            <TabItem Header="Time log">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="3*" MinWidth="440"/>
+                        <ColumnDefinition Width="7*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- left side: calendar + totals, can be folded away -->
+                    <DockPanel Margin="0,0,16,0">
+                        <Button x:Name="LSideBtn" DockPanel.Dock="Top" Content="◀  Calendar" Click="LSideToggle_Click" HorizontalAlignment="Left"
+                                Margin="0,0,0,10" Padding="10,2" MinHeight="28" ToolTip="Hide / show the calendar"/>
+                    <StackPanel x:Name="LSide" Width="250">
+                        <Viewbox Stretch="Uniform" HorizontalAlignment="Left" Width="234">
+                            <Calendar x:Name="LCal" SelectedDatesChanged="LCal_SelectedDatesChanged" DisplayDateChanged="LCal_DisplayDateChanged"
+                                      FirstDayOfWeek="Monday" IsTodayHighlighted="False" SelectionMode="SingleRange">
+                                <Calendar.CalendarDayButtonStyle>
+                                    <Style TargetType="CalendarDayButton">
+                                        <!-- light red under 8h, light green 8h+, grey weekends -->
+                                        <Setter Property="Background" Value="{Binding Converter={StaticResource DayColor}}"/>
+                                        <Style.Triggers>
+                                            <!-- today: dark outline (the built-in highlight makes the number white, unreadable on our colours) -->
+                                            <DataTrigger Binding="{Binding Converter={StaticResource Today}}" Value="True">
+                                                <Setter Property="BorderBrush" Value="#1B2430"/>
+                                                <Setter Property="BorderThickness" Value="1"/>
+                                            </DataTrigger>
+                                            <!-- picked day(s): blue outline, so the colour stays visible -->
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="BorderBrush" Value="#0A5CFF"/>
+                                                <Setter Property="BorderThickness" Value="1.5"/>
+                                            </Trigger>
+                                            <DataTrigger Binding="{Binding Converter={StaticResource WorkDay}}" Value="True">
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="#0A5CFF"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Calendar.CalendarDayButtonStyle>
+                            </Calendar>
+                        </Viewbox>
+                        <TextBlock Style="{StaticResource Label}" Margin="0,6,0,10" TextWrapping="Wrap"
+                                   Text="Red: under 8h logged. Green: 8h or more. Grey: weekend. Dark outline: today. Blue bold: days with tasks in the list. Drag over days to pick a range."/>
+
+                        <TextBlock Style="{StaticResource Label}" Text="Period"/>
+                        <ComboBox x:Name="LFilter" Width="234" HorizontalAlignment="Left" Margin="0,0,0,16" SelectionChanged="LFilter_SelectionChanged">
+                            <ComboBoxItem Content="Today" Tag="today"/>
+                            <ComboBoxItem Content="Work week (Mon–Fri)" Tag="workweek"/>
+                            <ComboBoxItem Content="This week (Mon–Sun)" Tag="week"/>
+                            <ComboBoxItem Content="Last week" Tag="lastweek"/>
+                            <ComboBoxItem Content="Last 2 weeks" Tag="last2weeks"/>
+                            <ComboBoxItem Content="This month" Tag="month"/>
+                            <ComboBoxItem Content="Last month" Tag="lastmonth"/>
+                            <ComboBoxItem Content="Picked in the calendar" Tag="custom"/>
+                        </ComboBox>
+                        <CheckBox x:Name="LShowOpen" Margin="0,-6,0,16" Checked="LShowOpen_Changed" Unchecked="LShowOpen_Changed"
+                                  ToolTip="Also list tasks not marked Done yet that have a session in this period (future days too)">
+                            <TextBlock Text="Show open tasks too (Now / Next / Waiting)" TextWrapping="Wrap" Width="210"/>
+                        </CheckBox>
+
+                        <TextBlock Style="{StaticResource Label}" Text="All time logged (open + finished)"/>
+                        <TextBlock x:Name="LDayTotal" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,2" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="LWeekTotal" Foreground="{StaticResource Muted}" Margin="0,0,0,16" TextWrapping="Wrap"/>
+                        <Button Content="Copy period" Click="CopyDay_Click" HorizontalAlignment="Left"
+                                ToolTip="Copy everything you worked on in this period as text (for your timesheet)"/>
+                    </StackPanel>
+                    </DockPanel>
+
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel>
+                            <!-- total vs target: red under, green reached -->
+                            <TextBlock x:Name="LTarget" DockPanel.Dock="Right" FontSize="20" FontWeight="SemiBold" Margin="12,0,4,6" VerticalAlignment="Top"/>
+                            <TextBlock x:Name="LHead" Style="{StaticResource H2}" Text="Finished tasks" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <DataGrid x:Name="LogGrid" Grid.Row="1" SelectionChanged="LogGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Date" Binding="{Binding WorkDateText}" Width="104"/>
+                                <DataGridTextColumn Header="Task" Binding="{Binding Title}" Width="*"/>
+                                <DataGridTextColumn Header="WO" Binding="{Binding WO}" Width="62"/>
+                                <DataGridTextColumn x:Name="LStatusCol" Header="Status" Binding="{Binding Status}" Width="66"/>
+                                <DataGridTextColumn Header="Time" Binding="{Binding DayLoggedText}" Width="74"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="LogEmpty" Grid.Row="1" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" TextAlignment="Center" TextWrapping="Wrap" Margin="20"
+                                   Text="No finished tasks with time in this period.&#10;Tasks appear here once they are marked Done."/>
+                    </Grid>
+
+                    <local:TaskPanel x:Name="LPanel" Grid.Column="2" Margin="16,0,0,0"/>
+                </Grid>
+            </TabItem>
+
+            <!-- ================= REPORTS ================= -->
+            <TabItem Header="Reports">
+                <local:ReportsPanel x:Name="Reports"/>
+            </TabItem>
+
+            <!-- ================= SETTINGS ================= -->
+            <TabItem Header="Settings">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Grid MaxWidth="1100" HorizontalAlignment="Left" Margin="0,0,14,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="460"/>
+                            <ColumnDefinition Width="32"/>
+                            <ColumnDefinition Width="460"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Daily backup email"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Gmail address (sent from and to this address)"/>
+                            <TextBox x:Name="SEmail"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Gmail app password (16 letters, from your Google account)"/>
+                            <PasswordBox x:Name="SPassword"/>
+                            <TextBlock x:Name="SPasswordState" Style="{StaticResource Label}" Margin="0,-6,0,10" TextWrapping="Wrap"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Backup time (HH:mm)"/>
+                            <TextBox x:Name="STime" Width="100" HorizontalAlignment="Left"/>
+                            <WrapPanel>
+                                <Button Content="Save" Style="{StaticResource Primary}" Click="SSave_Click" Margin="0,0,8,8"/>
+                                <Button Content="Send test email" Click="STest_Click" Margin="0,0,8,8"/>
+                                <Button Content="Back up now" Click="SBackupNow_Click" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Last backup" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="SLast" TextWrapping="Wrap" Margin="0,2,0,16"/>
+
+                            <TextBlock Style="{StaticResource H2}" Text="Restore"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,8"
+                                       Text="Replaces all WorkLog data with a backup (.zip from the email, or a .bak). Your current data is backed up first."/>
+                            <Button Content="Restore from backup…" Style="{StaticResource Danger}" Click="SRestore_Click" HorizontalAlignment="Left"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource H2}" Text="Categories"/>
+                            <TextBlock Style="{StaticResource Label}" Text="One per line, in the order you want them listed"/>
+                            <TextBox x:Name="SCategories" AcceptsReturn="True" Height="160" VerticalScrollBarVisibility="Auto"/>
+                            <Button Content="Save categories" Click="SCategories_Click" HorizontalAlignment="Left" Margin="0,0,0,20"/>
+
+                            <TextBlock Style="{StaticResource H2}" Text="Missing time reminder"/>
+                            <CheckBox x:Name="SRemind" Checked="SRemind_Changed" Unchecked="SRemind_Changed" Margin="0,0,0,8"
+                                      Content="On weekdays, tell me if I am under 8h"/>
+                            <TextBlock Style="{StaticResource Label}" Text="At (shows the gaps of the day; saved as you change it)"/>
+                            <local:TimeBox x:Name="SRemindTime" Width="80" HorizontalAlignment="Left" Margin="0,2,0,20"/>
+
+                            <TextBlock Style="{StaticResource H2}" Text="Log time list"/>
+                            <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Text="Which finished tasks the Log time window lists. Open tasks always show. Older ones stay in the Time log and Reports."/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Finished tasks from the last" VerticalAlignment="Center" Width="200"/>
+                                <TextBox x:Name="SDoneMonths" Width="50" TextAlignment="Center" Margin="0,0,8,6" TextChanged="SListAge_Changed" LostFocus="SListAge_LostFocus"/>
+                                <TextBlock Text="months" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                                <TextBlock Text="Recurring tasks from the last" VerticalAlignment="Center" Width="200"/>
+                                <TextBox x:Name="SRecurringWeeks" Width="50" TextAlignment="Center" Margin="0,0,8,6" TextChanged="SListAge_Changed" LostFocus="SListAge_LostFocus"/>
+                                <TextBlock Text="weeks" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <TextBlock Style="{StaticResource H2}" Text="Where things are"/>
+                            <TextBlock Style="{StaticResource Label}" Text="SQL Server and database (see it in SSMS; change the server in WorkLog.config.json)" TextWrapping="Wrap"/>
+                            <TextBox x:Name="SServer" IsReadOnly="True"/>
+                            <TextBlock Style="{StaticResource Label}" Text="App folder (to move to another PC: copy this folder, then Restore your latest backup there)" TextWrapping="Wrap"/>
+                            <TextBox x:Name="SFolder" IsReadOnly="True"/>
+                            <WrapPanel>
+                                <Button Content="Open app folder" Click="SOpenFolder_Click" Margin="0,0,8,8"/>
+                                <Button Content="Open inbox folder" Click="SOpenInbox_Click" Margin="0,0,8,8"/>
+                                <Button Content="Open backups folder" Click="SOpenBackups_Click" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0"
+                                       Text="Closing the window keeps WorkLog in the tray (it needs to be running at backup time). Use Exit in the tray menu to close it fully."/>
+                        </StackPanel>
+
+                        <local:RecurringPanel x:Name="Recurring" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,24,0,0"/>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>
